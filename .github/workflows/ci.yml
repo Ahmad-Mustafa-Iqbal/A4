@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend · lint, type-check, unit tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      BACKEND_URL: http://127.0.0.1:3000
+      JWT_ACCESS_SECRET: deskflow_access_secret_change_in_prod
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Unit and component tests (Jest + React Testing Library)
+        run: npm test -- --ci
+
+      - name: Production build
+        run: npm run build
+
+  backend-api:
+    name: Backend API · seed + Newman collection
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      PORT: "3000"
+      MONGO_URI: mongodb://127.0.0.1:27017/deskflow_ci
+      REDIS_URL: redis://127.0.0.1:6379
+      KAFKA_ENABLED: "false"
+      JWT_ACCESS_SECRET: deskflow_access_secret_change_in_prod
+      JWT_REFRESH_SECRET: deskflow_refresh_secret_change_in_prod
+      LOGIN_RATE_LIMIT_MAX: "50"
+      LOGIN_RATE_LIMIT_WINDOW_SECONDS: "60"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Seed demo tenants
+        run: npm run seed
+
+      - name: Start API and run Postman collection with Newman
+        run: |
+          nohup npm start > /tmp/deskflow-backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health/live; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/health/ready
+          npm run test:api
+
+      - name: Show API log on failure
+        if: failure()
+        run: tail -n 80 /tmp/deskflow-backend.log || true

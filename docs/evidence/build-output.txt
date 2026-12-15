@@ -1,0 +1,49 @@
+
+> deskflow-frontend@1.0.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+   - Environments: .env.local
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 3.4s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/17) ...
+   Generating static pages (4/17) 
+   Generating static pages (8/17) 
+   Generating static pages (12/17) 
+ ✓ Generating static pages (17/17)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS  Revalidate  Expire
+┌ ○ /                                    1.36 kB         109 kB
+├ ○ /_not-found                            152 B         103 kB
+├ ƒ /admin/users                          7.2 kB         126 kB
+├ ƒ /api/auth/login                        152 B         103 kB
+├ ƒ /api/auth/logout                       152 B         103 kB
+├ ƒ /api/auth/refresh                      152 B         103 kB
+├ ƒ /api/auth/register                     152 B         103 kB
+├ ƒ /api/auth/session                      152 B         103 kB
+├ ƒ /api/backend/[...path]                 152 B         103 kB
+├ ƒ /api/events                            152 B         103 kB
+├ ƒ /dashboard                           2.78 kB         110 kB
+├ ƒ /forbidden                             173 B         108 kB
+├ ○ /icon.svg                                0 B            0 B
+├ ○ /login                               5.41 kB         127 kB
+├ ○ /pricing                             1.36 kB         109 kB          2m      1y
+├ ○ /register                            5.39 kB         127 kB
+├ ƒ /tickets                             7.59 kB         142 kB
+└ ƒ /tickets/[id]                        5.66 kB         142 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/493-d3099f0aa7768a9d.js       46.6 kB
+  ├ chunks/4bd1b696-c023c6e3521b1417.js  54.2 kB
+  └ other shared chunks (total)          1.99 kB
+
+
+ƒ Middleware                             39.9 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

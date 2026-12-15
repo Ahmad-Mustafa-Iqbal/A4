@@ -1,0 +1,7 @@
+
+Test Suites: 7 passed, 7 total
+Tests:       27 passed, 27 total
+Snapshots:   0 total
+Time:        6.249 s, estimated 7 s
+Ran all test suites.
+Test results written to: ..\docs\evidence\jest-results.json

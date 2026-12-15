@@ -1,0 +1,307 @@
+(node:22544) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+DeskFlow API · Lab 4
+
+□ 00 · Health
+└ Liveness Check
+  GET http://localhost:3000/health/live [200 OK, 695B, 34ms]
+  √  responds 200
+  √  status is ok
+
+└ Readiness Check
+  GET http://localhost:3000/health/ready [200 OK, 740B, 49ms]
+  √  responds 200 unless MongoDB is down
+  √  reports dependency states
+
+□ 01 · Plans (public pricing)
+└ List Plans Without Authentication
+  GET http://localhost:3000/api/v1/plans [200 OK, 1.66kB, 4ms]
+  √  responds 200
+  √  returns three ordered plans with a highlighted Pro plan
+
+□ 02 · Refresh token rotation & logout (fresh tenant)
+└ Register Fresh Workspace
+  POST http://localhost:3000/api/v1/tenants/register [201 Created, 1.75kB, 82ms]
+  √  responds 201
+  √  creates an isolated tenant with an admin and token pair
+
+└ Refresh Rotates the Token Pair
+  POST http://localhost:3000/api/v1/auth/refresh [200 OK, 1.63kB, 13ms]
+  √  responds 200
+  √  issues a brand new refresh token and access token
+
+└ Reusing the Old Refresh Token is Rejected (reuse detection)
+  POST http://localhost:3000/api/v1/auth/refresh [401 Unauthorized, 849B, 8ms]
+  √  responds 401
+  √  reuse returns REFRESH_TOKEN_REUSED
+
+└ Rotated Token Family is Revoked After Reuse
+  POST http://localhost:3000/api/v1/auth/refresh [401 Unauthorized, 849B, 6ms]
+  √  responds 401
+  √  error code is REFRESH_TOKEN_REUSED
+
+└ Login Fresh Workspace Admin Again
+  POST http://localhost:3000/api/v1/auth/login [200 OK, 1.63kB, 76ms]
+  √  responds 200
+  √  login succeeds after the previous token family was revoked
+
+└ Logout Revokes the Refresh Token
+  POST http://localhost:3000/api/v1/auth/logout [200 OK, 719B, 5ms]
+  √  responds 200
+  √  logout acknowledged
+
+└ Refresh After Logout is Rejected
+  POST http://localhost:3000/api/v1/auth/refresh [401 Unauthorized, 849B, 8ms]
+  √  responds 401
+  √  error code is REFRESH_TOKEN_REUSED
+
+□ 03 · Authentication (seeded Acme & Globex workspaces)
+└ Login Acme Admin
+  POST http://localhost:3000/api/v1/auth/login [200 OK, 1.57kB, 72ms]
+  √  responds 200
+  √  role is admin and tokens are issued
+
+└ Login Acme Agent
+  POST http://localhost:3000/api/v1/auth/login [200 OK, 1.58kB, 75ms]
+  √  responds 200
+  √  role is agent and tokens are issued
+
+└ Login Acme Customer
+  POST http://localhost:3000/api/v1/auth/login [200 OK, 1.6kB, 72ms]
+  √  responds 200
+  √  role is customer and tokens are issued
+
+└ Login Globex Customer (other tenant)
+  POST http://localhost:3000/api/v1/auth/login [200 OK, 1.61kB, 73ms]
+  √  responds 200
+  √  role is customer and tokens are issued
+  √  Globex user belongs to a different tenant than Acme
+
+└ Wrong Password Returns 401 Without Tokens
+  POST http://localhost:3000/api/v1/auth/login [401 Unauthorized, 827B, 6ms]
+  √  responds 401
+  √  generic invalid-credentials error, no token pair
+
+└ Protected Route Without Token Returns 401
+  GET http://localhost:3000/api/v1/tickets [401 Unauthorized, 834B, 3ms]
+  √  responds 401
+  √  error code is UNAUTHORIZED
+
+└ Forged / Tampered Token Returns 401
+  GET http://localhost:3000/api/v1/tickets [401 Unauthorized, 826B, 3ms]
+  √  responds 401
+  √  error code is UNAUTHORIZED
+
+□ 04 · Users & role management (admin only)
+└ Admin Lists Workspace Users
+  GET http://localhost:3000/api/v1/users [200 OK, 1.82kB, 6ms]
+  √  responds 200
+  √  lists workspace members without password hashes
+
+└ Customer is Forbidden from Listing Users (403)
+  GET http://localhost:3000/api/v1/users [403 Forbidden, 838B, 3ms]
+  √  responds 403
+  √  error code is FORBIDDEN
+
+└ Agent is Forbidden from Listing Users (403)
+  GET http://localhost:3000/api/v1/users [403 Forbidden, 835B, 3ms]
+  √  responds 403
+  √  error code is FORBIDDEN
+
+└ Admin Creates a Team Member
+  POST http://localhost:3000/api/v1/users [201 Created, 940B, 70ms]
+  √  responds 201
+  √  member is created in the admin tenant with the requested role
+
+└ Admin Changes Member Role customer (PATCH /role)
+  PATCH http://localhost:3000/api/v1/users/6b214c578f2aa8e00801cb67/role [200 OK, 938B, 7ms]
+  √  responds 200
+  √  role is updated to customer
+
+└ Admin Cannot Change Their Own Role (400)
+  PATCH http://localhost:3000/api/v1/users/6b2138e7c55763b2072030ae/role [400 Bad Request, 839B, 4ms]
+  √  responds 400
+  √  error code is CANNOT_CHANGE_OWN_ROLE
+
+└ Invalid Role is Rejected by Validation (400)
+  PATCH http://localhost:3000/api/v1/users/6b214c578f2aa8e00801cb67/role [400 Bad Request, 946B, 4ms]
+  √  responds 400
+  √  error code is VALIDATION_ERROR
+  √  validation details point at the role field
+
+└ Non-Admin Cannot Change Roles (403)
+  PATCH http://localhost:3000/api/v1/users/6b214c578f2aa8e00801cb67/role [403 Forbidden, 835B, 3ms]
+  √  responds 403
+  √  error code is FORBIDDEN
+
+□ 05 · Tickets CRUD, filters, search, pagination & caching
+└ Customer Creates a Ticket
+  POST http://localhost:3000/api/v1/tickets [201 Created, 1.1kB, 21ms]
+  √  responds 201
+  √  ticket starts open with a sequential number
+
+└ Get Ticket By ID (customer owner)
+  GET http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [200 OK, 1.17kB, 7ms]
+  √  responds 200
+  √  returns the populated ticket
+
+└ List Tickets with Status + Priority + Search + Pagination
+  GET http://localhost:3000/api/v1/tickets?status=open&priority=high&search=mxosexpw-ngz44&page=1&limit=5 [200 OK, 1.26kB, 12ms]
+  √  responds 200
+  √  filters, search and pagination are applied server-side
+  √  list response advertises a cache status header
+
+└ Repeated List Request is Served from Cache
+  GET http://localhost:3000/api/v1/tickets?status=open&priority=high&search=mxosexpw-ngz44&page=1&limit=5 [200 OK, 1.26kB, 4ms]
+  √  responds 200
+  √  same query key hits the Redis cache (or misses gracefully if Redis is down)
+
+└ Pagination Page 2 with limit=1
+  GET http://localhost:3000/api/v1/tickets?page=2&limit=1 [200 OK, 1.34kB, 9ms]
+  √  responds 200
+  √  pagination metadata reflects the requested page and limit
+
+└ Customer Scope: List Only Contains Own Tickets
+  GET http://localhost:3000/api/v1/tickets?limit=100&page=1 [200 OK, 12.68kB, 14ms]
+  √  responds 200
+  √  every returned ticket was created by this customer
+
+└ Agent Updates Ticket Priority (PATCH)
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [200 OK, 1.09kB, 9ms]
+  √  responds 200
+  √  priority changes while status stays open
+
+└ Customer Cannot Change Status (403)
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [403 Forbidden, 838B, 4ms]
+  √  responds 403
+  √  error code is FORBIDDEN
+
+□ 06 · Ticket status workflow & comments
+└ Invalid Transition open → resolved is Rejected (409)
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [409 Conflict, 861B, 4ms]
+  √  responds 409
+  √  returns INVALID_STATUS_TRANSITION with a clear message
+
+└ Valid Transition open → in_progress
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [200 OK, 1.1kB, 13ms]
+  √  responds 200
+  √  status is in_progress
+
+└ Valid Transition in_progress → resolved
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [200 OK, 1.1kB, 13ms]
+  √  responds 200
+  √  status is resolved
+
+└ Valid Transition resolved → closed
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [200 OK, 1.1kB, 14ms]
+  √  responds 200
+  √  status is closed
+
+└ Closed Ticket Cannot Reopen (409)
+  PATCH http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [409 Conflict, 859B, 4ms]
+  √  responds 409
+  √  error code is INVALID_STATUS_TRANSITION
+
+└ Customer Adds a Comment
+  POST http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68/comments [201 Created, 1.07kB, 10ms]
+  √  responds 201
+  √  comment is stored with the populated author
+
+└ Agent Adds a Comment
+  POST http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68/comments [201 Created, 1.08kB, 12ms]
+  √  responds 201
+  √  agent comment is stored
+
+└ List Comments in Chronological Order
+  GET http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68/comments [200 OK, 1.45kB, 6ms]
+  √  responds 200
+  √  returns both comments oldest first
+
+└ Empty Comment is Rejected (400)
+  POST http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68/comments [400 Bad Request, 907B, 2ms]
+  √  responds 400
+  √  error code is VALIDATION_ERROR
+
+└ Get Ticket Stats (staff scope)
+  GET http://localhost:3000/api/v1/stats [200 OK, 768B, 7ms]
+  √  responds 200
+  √  stats contain all status counts and a matching total
+  √  stats response advertises a cache status header
+
+□ 07 · Tenant isolation & customer scoping
+└ Globex Cannot Read an Acme Ticket (404)
+  GET http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [404 Not Found, 812B, 4ms]
+  √  responds 404
+  √  error code is TICKET_NOT_FOUND
+
+└ Globex Cannot Comment on an Acme Ticket (404)
+  POST http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68/comments [404 Not Found, 812B, 5ms]
+  √  responds 404
+  √  error code is TICKET_NOT_FOUND
+
+└ Globex Search Cannot Find Acme Tickets
+  GET http://localhost:3000/api/v1/tickets?search=mxosexpw-ngz44 [200 OK, 778B, 7ms]
+  √  responds 200
+  √  zero results leak from the other tenant
+
+└ Admin Creates a Ticket Not Owned by the Customer
+  POST http://localhost:3000/api/v1/tickets [201 Created, 1.08kB, 11ms]
+  √  responds 201
+
+└ Customer Cannot Read Another Member’s Ticket (403)
+  GET http://localhost:3000/api/v1/tickets/6b214c5a8f2aa8e00801cb6b [403 Forbidden, 823B, 7ms]
+  √  responds 403
+  √  error code is FORBIDDEN
+
+└ Agent Cannot Delete a Ticket (403)
+  DELETE http://localhost:3000/api/v1/tickets/6b214c5a8f2aa8e00801cb6b [403 Forbidden, 835B, 2ms]
+  √  responds 403
+  √  error code is FORBIDDEN
+
+□ 08 · Validation, CRUD cleanup & member cleanup
+└ Ticket Validation Error (short title, bad priority, missing description)
+  POST http://localhost:3000/api/v1/tickets [400 Bad Request, 1.06kB, 2ms]
+  √  responds 400
+  √  details list every invalid field
+
+└ Admin Deletes the Follow-up Ticket (DELETE)
+  DELETE http://localhost:3000/api/v1/tickets/6b214c5a8f2aa8e00801cb6b [200 OK, 710B, 6ms]
+  √  responds 200
+  √  deletion is acknowledged
+
+└ Deleted Ticket Returns 404
+  GET http://localhost:3000/api/v1/tickets/6b214c5a8f2aa8e00801cb6b [404 Not Found, 812B, 4ms]
+  √  responds 404
+  √  error code is TICKET_NOT_FOUND
+
+└ Admin Deletes the Workflow Demo Ticket (DELETE)
+  DELETE http://localhost:3000/api/v1/tickets/6b214c588f2aa8e00801cb68 [200 OK, 710B, 5ms]
+  √  responds 200
+  √  workflow ticket is removed
+
+└ Admin Deletes the Newman Team Member (cleanup)
+  DELETE http://localhost:3000/api/v1/users/6b214c578f2aa8e00801cb67 [200 OK, 708B, 3ms]
+  √  responds 200
+  √  member is removed
+
+┌─────────────────────────┬──────────────────┬──────────────────┐
+│                         │         executed │           failed │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              iterations │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│                requests │               54 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│            test-scripts │               54 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│      prerequest-scripts │                1 │                0 │
+├─────────────────────────┼──────────────────┼──────────────────┤
+│              assertions │              111 │                0 │
+├─────────────────────────┴──────────────────┴──────────────────┤
+│ total run duration: 5.4s                                      │
+├───────────────────────────────────────────────────────────────┤
+│ total data received: 31.96kB (approx)                         │
+├───────────────────────────────────────────────────────────────┤
+│ average response time: 16ms [min: 2ms, max: 82ms, s.d.: 23ms] │
+└───────────────────────────────────────────────────────────────┘
